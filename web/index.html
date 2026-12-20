@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mlfw — لوحة التجارب | Experiment Dashboard</title>
+<style>
+  :root{--bg:#0f1420;--card:#1a2233;--ink:#e8edf7;--muted:#9aa7c2;--accent:#4da3ff;
+        --accent2:#ffb84d;--good:#3ddc97;--bad:#ff6b6b;--line:#2a3550}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;
+       background:var(--bg);color:var(--ink)}
+  header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;
+         justify-content:space-between;padding:18px 22px;border-bottom:1px solid var(--line)}
+  h1{font-size:22px;margin:0}
+  .sub{color:var(--muted);font-size:13px;margin-top:4px}
+  button,select,input[type=file]{background:var(--card);color:var(--ink);
+    border:1px solid var(--line);border-radius:8px;padding:8px 14px;font-size:14px;cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  main{padding:20px 22px;display:grid;gap:18px;max-width:1280px;margin:auto}
+  .banner{border-radius:10px;padding:12px 16px;font-size:14px;display:none}
+  .banner.demo{display:block;background:#3a2c10;border:1px solid var(--accent2);color:#ffd9a0}
+  .banner.real{display:block;background:#10301f;border:1px solid var(--good);color:#b9f4d8}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .card .num{font-size:30px;font-weight:700;color:var(--accent)}
+  .card .lbl{color:var(--muted);font-size:13px;margin-top:2px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:18px}
+  h2{font-size:17px;margin:0 0 12px}
+  canvas{width:100%;height:260px;display:block}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:start;
+        white-space:nowrap}
+  th{color:var(--muted);font-weight:600}
+  .tablewrap{overflow-x:auto}
+  .status-finished{color:var(--good)} .status-failed{color:var(--bad)}
+  .status-running{color:var(--accent2)} .status-killed{color:var(--muted)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .hint{color:var(--muted);font-size:12.5px;line-height:1.7}
+  code{background:#0b0f18;padding:2px 6px;border-radius:5px;direction:ltr;display:inline-block}
+  footer{color:var(--muted);font-size:12.5px;padding:0 22px 22px;max-width:1280px;margin:auto}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1 data-i18n="title">لوحة تجارب mlfw</h1>
+    <div class="sub" data-i18n="subtitle">تتبّع التشغيلات والمعاملات والمقاييس من ملف النتائج</div>
+  </div>
+  <div class="row">
+    <label class="hint" for="file" data-i18n="loadFile">تحميل results.json</label>
+    <input type="file" id="file" accept=".json,application/json">
+    <button id="langBtn" type="button">English</button>
+  </div>
+</header>
+
+<main>
+  <div id="banner" class="banner" role="status"></div>
+
+  <section class="cards" id="statCards"></section>
+
+  <section class="card">
+    <div class="row" style="justify-content:space-between">
+      <h2 data-i18n="runsTable">التشغيلات</h2>
+      <label class="hint"><span data-i18n="filterExp">التجربة</span>
+        <select id="expFilter"><option value="">—</option></select></label>
+    </div>
+    <div class="tablewrap"><table id="runsTable"></table></div>
+  </section>
+
+  <div class="grid">
+    <section class="card">
+      <h2 data-i18n="lossChart">منحنيات الخسارة أثناء التدريب</h2>
+      <canvas id="lossCanvas" width="640" height="300"></canvas>
+      <div class="hint" id="lossLegend"></div>
+    </section>
+    <section class="card">
+      <h2 data-i18n="accChart">دقة الاختبار لكل تشغيل</h2>
+      <canvas id="accCanvas" width="640" height="300"></canvas>
+      <div class="hint" id="accLegend"></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2 data-i18n="compare">مقارنة تشغيلين</h2>
+    <div class="row">
+      <select id="cmpA"></select><span aria-hidden="true">↔</span><select id="cmpB"></select>
+    </div>
+    <div class="tablewrap" style="margin-top:12px"><table id="cmpTable"></table></div>
+  </section>
+
+  <section class="card">
+    <h2 data-i18n="how">كيف تصل بياناتك الحقيقية إلى هنا؟</h2>
+    <p class="hint" data-i18n="howBody"></p>
+  </section>
+</main>
+<footer>mlfw experiment dashboard — static page, no server required.</footer>
+
+<script>
+"use strict";
+const I18N = {
+  ar: {dir:"rtl", title:"لوحة تجارب mlfw",
+    subtitle:"تتبّع التشغيلات والمعاملات والمقاييس من ملف النتائج",
+    loadFile:"تحميل results.json", runsTable:"التشغيلات", filterExp:"التجربة",
+    lossChart:"منحنيات الخسارة أثناء التدريب", accChart:"دقة الاختبار لكل تشغيل",
+    compare:"مقارنة تشغيلين", how:"كيف تصل بياناتك الحقيقية إلى هنا؟",
+    howBody:"شغّل أي مثال (مثل python examples/train_mlp.py) فيُصدَّر ملف results/results.json تلقائيًا، ثم افتح هذه الصفحة عبر خادم محلي (python -m http.server) أو حمّل الملف يدويًا من الزر أعلاه. عند فتح الصفحة مباشرة كملف قد يمنع المتصفح قراءة JSON المجاور، فتظهر بيانات تجريبية مُعلَّمة بوضوح.",
+    demo:"⚠️ بيانات تجريبية (Demo) — لم يُعثر على results/results.json، فالأرقام المعروضة للعرض فقط وليست نتائج حقيقية.",
+    real:"✅ بيانات حقيقية محمّلة من ملف النتائج",
+    runs:"تشغيل", experiments:"تجربة", finished:"مكتمل", bestAcc:"أفضل دقة اختبار",
+    colRun:"التشغيل", colExp:"التجربة", colStatus:"الحالة", colParams:"المعاملات",
+    colMetrics:"المقاييس الأخيرة", colStarted:"بدأ في",
+    key:"المفتاح", noLoss:"لا توجد سلسلة خسارة في هذه البيانات.",
+    noAcc:"لا توجد مقاييس دقة اختبار في هذه البيانات.", all:"الكل"},
+  en: {dir:"ltr", title:"mlfw Experiment Dashboard",
+    subtitle:"Runs, params and metrics from the results file",
+    loadFile:"Load results.json", runsTable:"Runs", filterExp:"Experiment",
+    lossChart:"Training loss curves", accChart:"Test accuracy per run",
+    compare:"Compare two runs", how:"How do real results get here?",
+    howBody:"Run any example (e.g. python examples/train_mlp.py); it exports results/results.json automatically. Then serve this folder (python -m http.server) or load the file manually above. Opened as a plain file, the browser may block reading the neighbouring JSON, so clearly-labelled demo data is shown instead.",
+    demo:"⚠️ Demo data — results/results.json was not found, so the numbers shown are illustrative only, not real results.",
+    real:"✅ Real data loaded from the results file",
+    runs:"runs", experiments:"experiments", finished:"finished", bestAcc:"best test accuracy",
+    colRun:"Run", colExp:"Experiment", colStatus:"Status", colParams:"Params",
+    colMetrics:"Latest metrics", colStarted:"Started",
+    key:"Key", noLoss:"No loss series in this data.",
+    noAcc:"No test-accuracy metrics in this data.", all:"All"}
+};
+
+/* Clearly-labelled demo data, used ONLY when no results JSON is reachable. */
+const DEMO = {demo:true, runs:[
+  {id:"demo0001",experiment:"mlp-moons",name:"mlp-h32-lr0.5",status:"finished",
+   started_at:"—",params:{hidden:32,lr:0.5,epochs:60},
+   metrics:{train_loss:0.08,test_accuracy:0.96},
+   metric_series:{train_loss:[1,2,3,4,5,6,7,8,9,10].map((s,i)=>({step:s*6,value:0.69*Math.exp(-i/3)+0.05}))}},
+  {id:"demo0002",experiment:"cnn-shapes",name:"cnn-lr0.05",status:"finished",
+   started_at:"—",params:{filters:8,lr:0.05,epochs:15},
+   metrics:{train_loss:0.12,test_accuracy:0.94},
+   metric_series:{train_loss:[0,1,2,3,4,5,6,7,8,9].map(s=>({step:s,value:1.1*Math.exp(-s/2.5)+0.08}))}},
+  {id:"demo0003",experiment:"classical-blobs",name:"knn-k5",status:"finished",
+   started_at:"—",params:{model:"knn",k:5},metrics:{test_accuracy:0.91},metric_series:{}}
+]};
+
+let lang = "ar", DATA = DEMO, isDemo = true;
+const $ = id => document.getElementById(id);
+const t = () => I18N[lang];
+const COLORS = ["#4da3ff","#ffb84d","#3ddc97","#ff6b6b","#c792ea","#4dd0e1","#f78c6c","#a3d97e"];
+const fmt = v => (v===null||v===undefined) ? "—"
+  : (typeof v==="number" ? (Math.abs(v)<0.01&&v!==0 ? v.toExponential(2) : v.toFixed(4).replace(/0+$/,"").replace(/\.$/,"")) : JSON.stringify(v));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function applyLang(){
+  document.documentElement.lang = lang;
+  document.documentElement.dir = t().dir;
+  document.querySelectorAll("[data-i18n]").forEach(el => {
+    const k = el.getAttribute("data-i18n"); if (t()[k]) el.textContent = t()[k];
+  });
+  $("langBtn").textContent = lang === "ar" ? "English" : "العربية";
+  render();
+}
+
+function visibleRuns(){
+  const f = $("expFilter").value;
+  return (DATA.runs||[]).filter(r => !f || r.experiment === f);
+}
+
+function render(){
+  const runs = DATA.runs || [];
+  const banner = $("banner");
+  banner.className = "banner " + (isDemo ? "demo" : "real");
+  banner.textContent = isDemo ? t().demo
+    : t().real + (DATA.generated_at ? " · " + DATA.generated_at : "");
+
+  const exps = [...new Set(runs.map(r=>r.experiment))];
+  const accs = runs.map(r=>r.metrics&&r.metrics.test_accuracy).filter(v=>typeof v==="number");
+  const stats = [[runs.length,t().runs],[exps.length,t().experiments],
+    [runs.filter(r=>r.status==="finished").length,t().finished],
+    [accs.length?fmt(Math.max(...accs)):"—",t().bestAcc]];
+  $("statCards").innerHTML = stats.map(([n,l]) =>
+    `<div class="card"><div class="num">${esc(n)}</div><div class="lbl">${esc(l)}</div></div>`).join("");
+
+  const sel = $("expFilter"), keep = sel.value;
+  sel.innerHTML = `<option value="">${esc(t().all)}</option>` +
+    exps.map(e=>`<option value="${esc(e)}">${esc(e)}</option>`).join("");
+  sel.value = exps.includes(keep) ? keep : "";
+
+  const rows = visibleRuns().map(r => `<tr>
+    <td><strong>${esc(r.name)}</strong><br><span class="hint">${esc((r.id||"").slice(0,8))}</span></td>
+    <td>${esc(r.experiment||"—")}</td>
+    <td class="status-${esc(r.status||"")}">${esc(r.status||"—")}</td>
+    <td>${Object.entries(r.params||{}).map(([k,v])=>`${esc(k)}=${esc(fmt(v))}`).join("<br>")||"—"}</td>
+    <td>${Object.entries(r.metrics||{}).map(([k,v])=>`${esc(k)}=${esc(fmt(v))}`).join("<br>")||"—"}</td>
+    <td>${esc(r.started_at||"—")}</td></tr>`).join("");
+  $("runsTable").innerHTML = `<tr><th>${t().colRun}</th><th>${t().colExp}</th>
+    <th>${t().colStatus}</th><th>${t().colParams}</th><th>${t().colMetrics}</th>
+    <th>${t().colStarted}</th></tr>` + rows;
+
+  for (const id of ["cmpA","cmpB"]){
+    const s = $(id), prev = s.value;
+    s.innerHTML = runs.map(r=>`<option value="${esc(r.id)}">${esc(r.experiment)} / ${esc(r.name)}</option>`).join("");
+    if (runs.some(r=>r.id===prev)) s.value = prev;
+  }
+  if (runs.length > 1 && $("cmpA").value === $("cmpB").value)
+    $("cmpB").selectedIndex = 1;
+  renderCompare(); drawLoss(); drawAcc();
+}
+
+function renderCompare(){
+  const runs = DATA.runs||[];
+  const a = runs.find(r=>r.id===$("cmpA").value), b = runs.find(r=>r.id===$("cmpB").value);
+  if (!a || !b){ $("cmpTable").innerHTML=""; return; }
+  const section = (label, fa, fb) => {
+    const keys = [...new Set([...Object.keys(fa||{}),...Object.keys(fb||{})])].sort();
+    return `<tr><th colspan="3">${esc(label)}</th></tr>` + keys.map(k=>{
+      const va=(fa||{})[k], vb=(fb||{})[k];
+      const diff = JSON.stringify(va)!==JSON.stringify(vb);
+      return `<tr${diff?' style="background:#232f4a"':""}><td>${esc(k)}</td>
+        <td>${esc(fmt(va))}</td><td>${esc(fmt(vb))}</td></tr>`;}).join("");
+  };
+  $("cmpTable").innerHTML =
+    `<tr><th>${t().key}</th><th>${esc(a.name)}</th><th>${esc(b.name)}</th></tr>` +
+    section(t().colParams, a.params, b.params) +
+    section(t().colMetrics, a.metrics, b.metrics);
+}
+
+function axes(ctx,W,H,xLabel,yMax){
+  ctx.strokeStyle="#2a3550"; ctx.fillStyle="#9aa7c2"; ctx.lineWidth=1;
+  ctx.font="12px system-ui"; ctx.beginPath();
+  ctx.moveTo(48,12); ctx.lineTo(48,H-32); ctx.lineTo(W-12,H-32); ctx.stroke();
+  ctx.fillText(fmt(yMax), 6, 20); ctx.fillText("0", 30, H-32);
+  ctx.fillText(xLabel, W-70, H-10);
+}
+
+function drawLoss(){
+  const cv=$("lossCanvas"), ctx=cv.getContext("2d"), W=cv.width, H=cv.height;
+  ctx.clearRect(0,0,W,H);
+  const series = visibleRuns().map((r,i)=>{
+    const s=(r.metric_series||{});
+    const key=Object.keys(s).find(k=>k.includes("loss"));
+    return key?{name:r.name,color:COLORS[i%COLORS.length],pts:s[key]}:null;
+  }).filter(Boolean);
+  if(!series.length){ $("lossLegend").textContent=t().noLoss; return; }
+  const maxStep=Math.max(...series.flatMap(s=>s.pts.map(p=>p.step)),1);
+  const maxVal=Math.max(...series.flatMap(s=>s.pts.map(p=>p.value)),0.01);
+  axes(ctx,W,H,"step",maxVal);
+  for(const s of series){
+    ctx.strokeStyle=s.color; ctx.lineWidth=2.4; ctx.beginPath();
+    s.pts.forEach((p,i)=>{
+      const x=48+(W-70)*p.step/maxStep, y=(H-32)-(H-52)*p.value/maxVal;
+      i?ctx.lineTo(x,y):ctx.moveTo(x,y);
+    }); ctx.stroke();
+  }
+  $("lossLegend").innerHTML=series.map(s=>
+    `<span style="color:${s.color}">●</span> ${esc(s.name)}`).join(" &nbsp; ");
+}
+
+function drawAcc(){
+  const cv=$("accCanvas"), ctx=cv.getContext("2d"), W=cv.width, H=cv.height;
+  ctx.clearRect(0,0,W,H);
+  const bars=visibleRuns().filter(r=>typeof (r.metrics||{}).test_accuracy==="number");
+  if(!bars.length){ $("accLegend").textContent=t().noAcc; return; }
+  axes(ctx,W,H,"",1);
+  const slot=(W-70)/bars.length, bw=Math.min(70,slot*0.6);
+  bars.forEach((r,i)=>{
+    const v=r.metrics.test_accuracy, h=(H-52)*Math.min(v,1);
+    const x=48+slot*i+(slot-bw)/2;
+    ctx.fillStyle=COLORS[i%COLORS.length];
+    ctx.fillRect(x,H-32-h,bw,h);
+    ctx.fillStyle="#e8edf7"; ctx.font="12px system-ui";
+    ctx.fillText(fmt(v),x,H-40-h);
+  });
+  $("accLegend").innerHTML=bars.map((r,i)=>
+    `<span style="color:${COLORS[i%COLORS.length]}">●</span> ${esc(r.name)}`).join(" &nbsp; ");
+}
+
+async function tryLoad(){
+  for (const url of ["../results/results.json","results/results.json","results.json"]){
+    try{
+      const res = await fetch(url, {cache:"no-store"});
+      if (!res.ok) continue;
+      const data = await res.json();
+      if (data && Array.isArray(data.runs)){ DATA=data; isDemo=false; render(); return; }
+    }catch(e){ /* file:// or missing -> demo */ }
+  }
+  render();
+}
+
+$("langBtn").addEventListener("click",()=>{ lang = lang==="ar"?"en":"ar"; applyLang(); });
+$("expFilter").addEventListener("change",render);
+$("cmpA").addEventListener("change",renderCompare);
+$("cmpB").addEventListener("change",renderCompare);
+$("file").addEventListener("change",async ev=>{
+  const f=ev.target.files[0]; if(!f) return;
+  try{ const data=JSON.parse(await f.text());
+    if(data && Array.isArray(data.runs)){ DATA=data; isDemo=false; render(); }
+  }catch(e){ alert("Invalid JSON: "+e.message); }
+});
+applyLang(); tryLoad();
+</script>
+</body>
+</html>
