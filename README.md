@@ -348,3 +348,18 @@ optimizers, training, NLP and CV modules.
 dashboard, examples and this README are the "experiment tracking +
 docs" layer of the framework; model modules live alongside them in
 `mlfw/`.*
+
+
+---
+
+## 🖼️ Project Snapshot
+
+<div align="center">
+
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:41295a,100:2F0743&height=160&section=header&text=ML%20Research%20Lab&fontSize=38&fontColor=ffffff&animation=fadeIn" alt="ML Research Engineering Lab cover" width="100%" />
+
+<a href="https://github.com/marbdalftah72-spec/ml-research-engineering-lab"><img src="https://github-readme-stats.vercel.app/api/pin/?username=marbdalftah72-spec&repo=ml-research-engineering-lab&theme=tokyonight&hide_border=true" alt="ML Research Engineering Lab card" /></a>
+
+**[🌐 Portfolio](https://marbdalftah72-spec.github.io/portfolio/)**
+
+</div>
