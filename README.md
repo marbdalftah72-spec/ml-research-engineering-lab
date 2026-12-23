@@ -4,7 +4,7 @@
 
 Machine-learning research and engineering lab built with NumPy and the standard library.
 
-Built by **Ammar Studio** — AI engineering student, Egypt. [LinkedIn](https://www.linkedin.com/in/ammar-abdelfttah-4279b0325/) · [GitHub](https://github.com/marbdalftah72-spec)
+Built by **Ammar Studio** — AI engineering student, Egypt. [LinkedIn](https://www.linkedin.com/in/ammar-abdelfattah-ai/) · [GitHub](https://github.com/marbdalftah72-spec)
 
 ---
 
