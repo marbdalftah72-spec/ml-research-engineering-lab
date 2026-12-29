@@ -1,6 +1,6 @@
 # Ml Research Engineering Lab
 
-![Python](https://img.shields.io/badge/Python-3.x-blue) ![License: MIT](https://img.shields.io/badge/License-MIT-green) ![Status](https://img.shields.io/badge/status-active-brightgreen)
+[![CI](https://github.com/marbdalftah72-spec/ml-research-engineering-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/marbdalftah72-spec/ml-research-engineering-lab/actions/workflows/ci.yml) ![Python](https://img.shields.io/badge/Python-3.x-blue) ![License: MIT](https://img.shields.io/badge/License-MIT-green) ![Status](https://img.shields.io/badge/status-active-brightgreen)
 
 Machine-learning research and engineering lab built with NumPy and the standard library.
 
